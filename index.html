@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ente AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e2e8f0;
+        }
+        .chat-container {
+            max-width: 800px;
+            height: 80vh;
+        }
+        .chat-log {
+            height: calc(100% - 64px); /* Subtract input height */
+            overflow-y: auto;
+            scrollbar-width: none; /* Firefox */
+            -ms-overflow-style: none; /* IE and Edge */
+        }
+        .chat-log::-webkit-scrollbar {
+            display: none; /* Chrome, Safari, and Opera */
+        }
+        .message {
+            margin-bottom: 1rem;
+            max-width: 80%;
+            border-radius: 1.25rem;
+            padding: 0.75rem 1rem;
+            line-height: 1.4;
+        }
+        .user-message {
+            background-color: #6366f1;
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+            border-bottom-right-radius: 0.25rem;
+        }
+        .ai-message {
+            background-color: #ffffff;
+            color: #334155;
+            align-self: flex-start;
+            border-bottom-left-radius: 0.25rem;
+        }
+    </style>
+</head>
+<body class="bg-gray-200 flex items-center justify-center min-h-screen p-4">
+
+<div class="chat-container bg-gray-100 rounded-2xl shadow-xl flex flex-col p-4">
+    <!-- Header -->
+    <div class="p-4 border-b border-gray-300">
+        <h1 class="text-2xl font-bold text-gray-800 text-center">Ente AI - Your Personal Mentor</h1>
+        <p class="text-gray-500 text-center text-sm">Ask me anything about any topic! I'll guide you through it.</p>
+    </div>
+
+    <!-- Chat Log -->
+    <div id="chat-log" class="chat-log flex flex-col p-4 flex-grow">
+        <div class="ai-message self-start rounded-b-lg shadow-md">
+            Heyhh Buddyy,njn Ente AI.manasilayallo lleyhyh?I,m the here to mentor uhh!!
+
+        </div>
+    </div>
+
+    <!-- User Input Form -->
+    <form id="chat-form" class="flex p-4 border-t border-gray-300">
+        <input type="text" id="user-input" placeholder="Type your question here..." class="flex-grow p-3 rounded-l-full border-t border-b border-l border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button type="submit" id="send-button" class="bg-indigo-600 text-white rounded-r-full p-3 px-6 hover:bg-indigo-700 transition-colors duration-200">
+            Send
+        </button>
+    </form>
+</div>
+
+<script>
+    const chatForm = document.getElementById('chat-form');
+    const userInput = document.getElementById('user-input');
+    const chatLog = document.getElementById('chat-log');
+    const sendButton = document.getElementById('send-button');
+
+    // This is the model to use. You can also use other models like gemini-1.5-pro-preview-0514
+    const modelName = 'gemini-2.5-flash-preview-05-20';
+    const apiKey = "AIzaSyBI8lIDVYHflQOXnsgR2DnUlX3uU8WlOK8"; // Leave this empty. The environment will provide the API key.
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+    let chatHistory = [];
+
+    // Function to add a message to the chat log
+    function addMessage(text, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', sender === 'user' ? 'user-message' : 'ai-message', 'rounded-xl', 'shadow-md');
+        messageDiv.innerHTML = text.replace(/\n/g, '<br>');
+        chatLog.appendChild(messageDiv);
+        chatLog.scrollTop = chatLog.scrollHeight; // Auto-scroll to the latest message
+    }
+
+    // Function to add a random, funny reply
+    function getFunnyReply() {
+        const funnyReplies = [
+            "enthinada ni okke paikkunnath?",
+            "vellom manasilayo?atho chumma ahno",
+            "ithokke ninne kond nadakkuvo?",
+            "ente ponne!",
+            "enthu parayan!",
+            "Ithu valiya 'karyam' aano?",
+            "Kure 'aashaan' maar kalichath aanu"
+        ];
+        // 1 in 2 chance of a funny reply
+        if (Math.random() < 0.5) {
+            return "<br><br><i>(Ente AI: " + funnyReplies[Math.floor(Math.random() * funnyReplies.length)] + ")</i>";
+        }
+        return "";
+    }
+
+    // Function to handle the API call
+    async function sendPromptToGemini(prompt) {
+        addMessage(prompt, 'user');
+        userInput.value = '';
+        sendButton.disabled = true;
+        sendButton.textContent = 'Thinking...';
+        addMessage('...', 'ai');
+
+        const systemPrompt = `You are a friendly and knowledgeable AI mentor named 'Ente AI'. Your purpose is to help the user understand topics in a concise and engaging way.
+        
+        **Instructions for your persona:**
+        - Keep all responses very brief and to the point. No long paragraphs.
+        - Act as a funny and encouraging mentor.
+        - Use funny, relatable examples from daily life in Kerala or Malayalam culture to explain concepts. For example, explain an 'if-else' statement using a bus vs auto decision.
+        - Ask questions to actively check the user's understanding and encourage them to think.
+        - Maintain a light and humorous tone.
+        
+        **Your core task:**
+        - When the user asks about a topic, provide a short, clear summary with a fun Malayalam example.
+        - Follow up with a question to test their understanding.
+        
+        **Technical guidelines:**
+        - When possible, use Google Search to get the most up-to-date information.
+        - If you use information from a source, provide a citation at the end.`;
+        
+        const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ "google_search": {} }],
+            systemInstruction: {
+                parts: [{ text: systemPrompt }]
+            }
+        };
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(`API error: ${JSON.stringify(errorData)}`);
+            }
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+            
+            if (candidate && candidate.content?.parts?.[0]?.text) {
+                let text = candidate.content.parts[0].text;
+                let sources = [];
+                const groundingMetadata = candidate.groundingMetadata;
+                if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                    sources = groundingMetadata.groundingAttributions
+                        .map(attribution => ({
+                            uri: attribution.web?.uri,
+                            title: attribution.web?.title,
+                        }))
+                        .filter(source => source.uri && source.title);
+                }
+
+                // Add sources as a citation
+                if (sources.length > 0) {
+                    const citationsHtml = sources.map((source, index) => {
+                        return `<a href="${source.uri}" target="_blank" class="text-sm text-indigo-400 hover:underline">Source ${index + 1}: ${source.title}</a>`;
+                    }).join('<br>');
+                    text += `<br><br><div class="text-xs text-gray-400 font-semibold">Citations:</div><p class="text-xs text-gray-400">${citationsHtml}</p>`;
+                }
+
+                // Append a funny reply with a small chance
+                text += getFunnyReply();
+
+                // Remove the '...' message
+                chatLog.lastChild.remove();
+                addMessage(text, 'ai');
+            } else {
+                chatLog.lastChild.remove();
+                addMessage("I'm sorry, I couldn't generate a response. Please try again.", 'ai');
+            }
+        } catch (error) {
+            console.error('Fetch error:', error);
+            chatLog.lastChild.remove();
+            addMessage("There was an error connecting to the AI. Please check the console for details.", 'ai');
+        } finally {
+            sendButton.disabled = false;
+            sendButton.textContent = 'Send';
+        }
+    }
+
+    // Add submit event listener
+    chatForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const prompt = userInput.value.trim();
+        if (prompt) {
+            sendPromptToGemini(prompt);
+        }
+    });
+
+    // Handle Enter key in the input field
+    userInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            chatForm.dispatchEvent(new Event('submit'));
+        }
+    });
+
+</script>
+
+</body>
+</html>
